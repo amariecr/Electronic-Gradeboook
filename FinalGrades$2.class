@@ -1,0 +1,160 @@
+package com.mycompany.mscarter;
+
+import javax.swing.*;
+import java.awt.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+
+public class ParentLogin extends JFrame {
+
+    private JTextField emailField;
+    private JButton signInButton;
+    private JButton closeButton;
+
+    public ParentLogin() {
+        setTitle("Parent Login");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setSize(420, 200);
+        setLocationRelativeTo(null);
+        setResizable(false);
+
+        initUI();
+    }
+
+    private void initUI() {
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JLabel title = new JLabel("Parent Sign In");
+        title.setFont(new Font("Arial", Font.BOLD, 18));
+        title.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JPanel formPanel = new JPanel(new GridLayout(2, 1, 8, 8));
+        JLabel emailLabel = new JLabel("Parent Email:");
+        emailField = new JTextField();
+        emailField.setToolTipText("Enter the email linked to the student");
+
+        formPanel.add(emailLabel);
+        formPanel.add(emailField);
+
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        signInButton = new JButton("Sign In");
+        closeButton = new JButton("Close");
+
+        buttonPanel.add(signInButton);
+        buttonPanel.add(closeButton);
+
+        panel.add(title, BorderLayout.NORTH);
+        panel.add(formPanel, BorderLayout.CENTER);
+        panel.add(buttonPanel, BorderLayout.SOUTH);
+
+        setContentPane(panel);
+
+        // actions
+        signInButton.addActionListener(e -> handleParentLogin());
+        closeButton.addActionListener(e -> dispose());
+
+        // Enter key triggers sign-in
+        getRootPane().setDefaultButton(signInButton);
+    }
+
+    private void handleParentLogin() {
+        String email = emailField.getText().trim();
+
+        if (email.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Please enter your email.", "Missing Email", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String sql = "SELECT student_id, first_name, last_name FROM students WHERE parent_email = ?";
+
+        ArrayList<Integer> studentIds = new ArrayList<>();
+        ArrayList<String> studentNames = new ArrayList<>();
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            if (con == null) {
+                JOptionPane.showMessageDialog(this,
+                        "Database connection failed. Check DBConnection settings.",
+                        "Connection Error",
+                        JOptionPane.ERROR_MESSAGE);
+                return;
+            }
+
+            pst.setString(1, email);
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    int sid = rs.getInt("student_id");
+                    String name = rs.getString("first_name") + " " + rs.getString("last_name");
+                    studentIds.add(sid);
+                    studentNames.add(name);
+                }
+            }
+
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Login failed due to a database error.\n" + ex.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        if (studentIds.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "No student was found for that email.\nPlease check the email and try again.",
+                    "Not Found",
+                    JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+
+        // If one student found, log in directly
+        int selectedStudentId;
+        String selectedStudentName;
+
+        if (studentIds.size() == 1) {
+            selectedStudentId = studentIds.get(0);
+            selectedStudentName = studentNames.get(0);
+        } else {
+            // Multiple students for same parent email (siblings) → choose
+            Object choice = JOptionPane.showInputDialog(
+                    this,
+                    "Multiple students are linked to this email.\nSelect the student:",
+                    "Choose Student",
+                    JOptionPane.QUESTION_MESSAGE,
+                    null,
+                    studentNames.toArray(),
+                    studentNames.get(0)
+            );
+
+            if (choice == null) return; // cancelled
+
+            selectedStudentName = choice.toString();
+            int idx = studentNames.indexOf(selectedStudentName);
+            selectedStudentId = studentIds.get(idx);
+        }
+
+        // Save parent session
+        // (Make sure you have Session.java with loginParent method)
+        Session.loginParent(selectedStudentId, email);
+
+        JOptionPane.showMessageDialog(this,
+                "Signed in for: " + selectedStudentName,
+                "Success",
+                JOptionPane.INFORMATION_MESSAGE);
+
+        // Open parent dashboard (you'll create ParentMainFrame next)
+        ParentMainFrame parentFrame = new ParentMainFrame();
+        parentFrame.setVisible(true);
+
+        dispose();
+    }
+
+    // Optional: run by itself for testing
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new ParentLogin().setVisible(true));
+    }
+}

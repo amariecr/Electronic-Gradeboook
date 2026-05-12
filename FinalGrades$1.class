@@ -1,0 +1,146 @@
+package com.mycompany.mscarter;
+
+import javax.swing.*;
+import java.awt.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+
+/**
+ * ParentFinalGrade:
+ * Shows the FINAL grade for ONE student (the parent-linked student).
+ *
+ * Requirements this assumes in MySQL (matching your FinalGrades logic):
+ * - students(student_id, first_name, last_name)
+ * - submission(submission_id, student_id, assignment_id)
+ * - grades(submission_id, points_earned)
+ * - assignment(assignment_id, max_points, category_id)
+ * - grade_category(category_id, weight_percentage)
+ *
+ * This file uses DBConnection.getConnection() (no hard-coded root/password).
+ */
+public class ParentFinalGrade extends JFrame {
+
+    private final int studentId;
+
+    private JLabel titleLabel;
+    private JLabel studentLabel;
+    private JLabel gradeLabel;
+    private JButton closeButton;
+
+    public ParentFinalGrade(int studentId) {
+        this.studentId = studentId;
+
+        setTitle("Final Grade");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setSize(420, 220);
+        setLocationRelativeTo(null);
+        setResizable(false);
+
+        initUI();
+        loadFinalGrade();
+    }
+
+    private void initUI() {
+        JPanel root = new JPanel(new BorderLayout(10, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        titleLabel = new JLabel("Final Grade");
+        titleLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        titleLabel.setFont(new Font("Arial", Font.BOLD, 18));
+
+        studentLabel = new JLabel("Student ID: " + studentId);
+        studentLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        gradeLabel = new JLabel("Loading...");
+        gradeLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        gradeLabel.setFont(new Font("Arial", Font.BOLD, 22));
+
+        closeButton = new JButton("Close");
+        closeButton.addActionListener(e -> dispose());
+
+        JPanel center = new JPanel(new GridLayout(2, 1, 8, 8));
+        center.add(studentLabel);
+        center.add(gradeLabel);
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        bottom.add(closeButton);
+
+        root.add(titleLabel, BorderLayout.NORTH);
+        root.add(center, BorderLayout.CENTER);
+        root.add(bottom, BorderLayout.SOUTH);
+
+        setContentPane(root);
+    }
+
+    private void loadFinalGrade() {
+
+        // Robust version:
+        // - LEFT JOIN grades so a missing grade doesn't wipe the student out
+        // - COALESCE to treat missing grades as 0
+        // - NULLIF to prevent divide-by-zero if max_points is 0
+        String sql = """
+            SELECT
+              s.first_name,
+              s.last_name,
+              SUM(category_weighted_score) AS final_grade
+            FROM (
+              SELECT
+                s.student_id,
+                s.first_name,
+                s.last_name,
+                gc.category_id,
+                (COALESCE(SUM(g.points_earned),0) / NULLIF(SUM(a.max_points),0)) * (gc.weight_percentage/100) AS category_weighted_score
+              FROM students s
+              JOIN submission sub ON sub.student_id = s.student_id
+              JOIN assignment a ON a.assignment_id = sub.assignment_id
+              JOIN grade_category gc ON gc.category_id = a.category_id
+              LEFT JOIN grades g ON g.submission_id = sub.submission_id
+              WHERE s.student_id = ?
+              GROUP BY s.student_id, s.first_name, s.last_name, gc.category_id, gc.weight_percentage
+            ) AS category_scores
+            JOIN students s ON s.student_id = category_scores.student_id
+            GROUP BY s.student_id, s.first_name, s.last_name
+        """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setInt(1, studentId);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                if (!rs.next()) {
+                    // No rows usually means no submissions/assignments yet
+                    gradeLabel.setText("No grade data yet");
+                    return;
+                }
+
+                String fn = rs.getString("first_name");
+                String ln = rs.getString("last_name");
+
+                // final_grade is a fraction (0-1) based on weights; convert to %
+                double finalGradeFraction = rs.getDouble("final_grade");
+                double finalGradePct = finalGradeFraction * 100.0;
+
+                studentLabel.setText("Student: " + fn + " " + ln + " (ID " + studentId + ")");
+                gradeLabel.setText(String.format("%.2f%%", finalGradePct));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            gradeLabel.setText("Error loading grade");
+            JOptionPane.showMessageDialog(this,
+                    "Could not load final grade.\n" + e.getMessage(),
+                    "Database Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // Optional: run by itself
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            // For testing (make sure Session/DBConnection are set)
+            new ParentFinalGrade(1).setVisible(true);
+        });
+    }
+}

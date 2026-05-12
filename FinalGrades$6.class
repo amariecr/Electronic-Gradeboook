@@ -1,0 +1,424 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/GUIForms/JFrame.java to edit this template
+ */
+package com.mycompany.mscarter;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import javax.swing.DefaultListModel;
+import javax.swing.JOptionPane;
+
+/**
+ *
+ * @author Dell Inspiron 14
+ */
+public class studentInfo extends javax.swing.JFrame {
+
+
+    /**
+     * Creates new form studentInfo
+     */
+    public studentInfo(String lastNames) {
+        initComponents();
+        String lastName= lastNames;
+        lastNamePass.setVisible(false);
+        lastNamePass.setText(lastName);
+        DefaultListModel<String> model = new DefaultListModel<>();
+
+try {
+    Connection con = DriverManager.getConnection(
+        "jdbc:mysql://localhost:3306/ms.carter_db",
+        "root",
+        "Spiderguy02*"
+    );
+
+    String sql = """
+        SELECT a.assignment_name AS assignment_name,
+            sub.status AS status,
+            g.points_earned AS points_earned
+        FROM students s
+        JOIN submission sub ON s.student_id = sub.student_id
+        JOIN assignment a ON sub.assignment_id = a.assignment_id
+        JOIN grades g ON sub.submission_id = g.submission_id
+        WHERE s.last_name = ?
+    """;
+    PreparedStatement pst = con.prepareStatement(sql);
+    pst.setString(1,lastName);
+    ResultSet rs = pst.executeQuery();
+
+    while (rs.next()) {
+        String gradess = rs.getString("assignment_name") + " "
+                    + rs.getString("status") + " "
+                    + rs.getString("points_earned");
+        model.addElement(gradess);
+    }
+
+    grades.setModel(model);
+
+} catch (Exception e) {
+    e.printStackTrace();
+}
+try {
+    Connection con = DriverManager.getConnection(
+        "jdbc:mysql://localhost:3306/ms.carter_db",
+        "root",
+        "Spiderguy02*"
+    );
+
+    String sql = "SELECT s.first_name,s.student_id, s.last_name, s.parent_email, c.class_name FROM students s JOIN submission sub ON s.student_id = sub.student_id JOIN assignment a ON sub.assignment_id = a.assignment_id JOIN grades g ON sub.submission_id = g.submission_id JOIN student_class sc ON sc.student_id = s.student_id JOIN class c ON c.class_id = sc.class_id WHERE s.last_name = ?";
+    PreparedStatement pst = con.prepareStatement(sql);
+    pst.setString(1,lastName);
+    ResultSet rs = pst.executeQuery();
+
+    while (rs.next()) {
+        String fullName = rs.getString("first_name") + " " + rs.getString("last_name");
+        studentName.setText(fullName);
+        String parentE = rs.getString("parent_email");
+        String sID = rs.getString("student_id");
+        String classN= rs.getString("class_name");
+        studID.setText(sID);
+        parentEmail.setText(parentE);
+        className.setText(classN);
+    }
+
+} catch (Exception e) {
+    e.printStackTrace();
+}
+try {
+    Connection con = DriverManager.getConnection(
+        "jdbc:mysql://localhost:3306/ms.carter_db",
+        "root",
+        "Spiderguy02*"
+    );
+
+    String sql = "SELECT SUM(category_weighted_score) AS final_grade FROM (SELECT s.student_id, s.first_name, s.last_name, gc.category_name, (SUM(g.points_earned) / SUM(a.max_points)) * (gc.weight_percentage/100) AS category_weighted_score FROM grade_category gc JOIN assignment a ON gc.category_id = a.category_id JOIN submission sub ON a.assignment_id = sub.assignment_id JOIN grades g ON sub.submission_id = g.submission_id JOIN students s ON sub.student_id = s.student_id WHERE s.last_name = ? GROUP BY s.student_id, s.first_name, s.last_name, gc.category_name, gc.weight_percentage) AS category_scores GROUP BY student_id, first_name, last_name";
+    PreparedStatement pst = con.prepareStatement(sql);
+    pst.setString(1,lastName);
+    ResultSet rs = pst.executeQuery();
+
+    while (rs.next()) {
+        double finalGrade1 = rs.getDouble("final_grade") * 100;
+        String finalG= Double.toString(finalGrade1);
+        finalGrade.setText(finalG);
+        
+    }
+
+} catch (Exception e) {
+    e.printStackTrace();
+}
+    }
+
+    public studentInfo(int studentId) {
+        initComponents();
+        loadStudentById(studentId);
+    }
+    public studentInfo() {
+        initComponents();
+        
+    }
+
+    private void loadStudentById(int studentId) {
+
+    // 1) Load assignment list into the JList (grades)
+    DefaultListModel<String> model = new DefaultListModel<>();
+    model.clear();
+
+    String sql1 = """
+        SELECT a.assignment_name AS assignment_name,
+               sub.status AS status,
+               COALESCE(g.points_earned, 0) AS points_earned
+        FROM submission sub
+        JOIN assignment a ON sub.assignment_id = a.assignment_id
+        LEFT JOIN grades g ON sub.submission_id = g.submission_id
+        WHERE sub.student_id = ?
+        ORDER BY a.assignment_name
+    """;
+
+    try (Connection con = DBConnection.getConnection();
+         PreparedStatement pst = con.prepareStatement(sql1)) {
+
+        pst.setInt(1, studentId);
+        try (ResultSet rs = pst.executeQuery()) {
+            while (rs.next()) {
+                String line = rs.getString("assignment_name") + "  "
+                            + rs.getString("status") + "  "
+                            + rs.getInt("points_earned");
+                model.addElement(line);
+            }
+        }
+
+        grades.setModel(model);
+
+    } catch (Exception e) {
+        e.printStackTrace();
+        JOptionPane.showMessageDialog(this,
+                "Could not load assignments.\n" + e.getMessage(),
+                "Error",
+                JOptionPane.ERROR_MESSAGE);
+    }
+
+    // 2) Load student header info (name, id, email, class)
+    String sql2 = """
+        SELECT s.first_name, s.last_name, s.parent_email, s.student_id,
+               c.class_name
+        FROM students s
+        LEFT JOIN student_class sc ON sc.student_id = s.student_id
+        LEFT JOIN class c ON c.class_id = sc.class_id
+        WHERE s.student_id = ?
+        LIMIT 1
+    """;
+
+    try (Connection con = DBConnection.getConnection();
+         PreparedStatement pst = con.prepareStatement(sql2)) {
+
+        pst.setInt(1, studentId);
+        try (ResultSet rs = pst.executeQuery()) {
+            if (rs.next()) {
+                studentName.setText(rs.getString("first_name") + " " + rs.getString("last_name"));
+                studID.setText(String.valueOf(rs.getInt("student_id")));
+                parentEmail.setText(rs.getString("parent_email"));
+
+                String cn = rs.getString("class_name");
+                className.setText(cn == null ? "" : cn);
+            }
+        }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+
+    // 3) Load final grade for this student
+    String sql3 = """
+        SELECT SUM(category_weighted_score) AS final_grade
+        FROM (
+          SELECT
+            (COALESCE(SUM(g.points_earned),0) / NULLIF(SUM(a.max_points),0)) * (gc.weight_percentage/100) AS category_weighted_score
+          FROM grade_category gc
+          JOIN assignment a ON gc.category_id = a.category_id
+          JOIN submission sub ON a.assignment_id = sub.assignment_id
+          LEFT JOIN grades g ON sub.submission_id = g.submission_id
+          WHERE sub.student_id = ?
+          GROUP BY gc.category_id, gc.weight_percentage
+        ) AS category_scores
+    """;
+
+    try (Connection con = DBConnection.getConnection();
+         PreparedStatement pst = con.prepareStatement(sql3)) {
+
+        pst.setInt(1, studentId);
+        try (ResultSet rs = pst.executeQuery()) {
+            if (rs.next()) {
+                double pct = rs.getDouble("final_grade") * 100.0;
+                finalGrade.setText(String.format("%.2f", pct));
+            } else {
+                finalGrade.setText("0.00");
+            }
+        }
+
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+
+
+
+
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+
+        jLabel1 = new javax.swing.JLabel();
+        studentName = new javax.swing.JLabel();
+        jLabel3 = new javax.swing.JLabel();
+        parentEmail = new javax.swing.JLabel();
+        className = new javax.swing.JLabel();
+        jLabel6 = new javax.swing.JLabel();
+        finalGrade = new javax.swing.JLabel();
+        jScrollPane1 = new javax.swing.JScrollPane();
+        grades = new javax.swing.JList<>();
+        jButton1 = new javax.swing.JButton();
+        jLabel2 = new javax.swing.JLabel();
+        jLabel4 = new javax.swing.JLabel();
+        studID = new javax.swing.JLabel();
+        lastNamePass = new javax.swing.JLabel();
+
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+
+        jLabel1.setText("Student: ");
+
+        studentName.setText("     ");
+
+        jLabel3.setText("Parent Contact:");
+
+        parentEmail.setText("     ");
+
+        className.setText("Grade: 5");
+
+        jLabel6.setText("Final Grade:");
+
+        finalGrade.setText("     ");
+
+        jScrollPane1.setViewportView(grades);
+
+        jButton1.setText("Close");
+        jButton1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton1ActionPerformed(evt);
+            }
+        });
+
+        jLabel2.setText("Progress Report");
+
+        jLabel4.setText("ID:");
+
+        studID.setText("       ");
+
+        lastNamePass.setText("       ");
+
+        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+        getContentPane().setLayout(layout);
+        layout.setHorizontalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addComponent(parentEmail)
+                .addGap(0, 0, Short.MAX_VALUE))
+            .addGroup(layout.createSequentialGroup()
+                .addContainerGap()
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(layout.createSequentialGroup()
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.TRAILING)
+                            .addGroup(layout.createSequentialGroup()
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addComponent(jLabel3)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                        .addComponent(jLabel6))
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addGap(0, 37, Short.MAX_VALUE)
+                                        .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 389, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                                .addComponent(finalGrade)
+                                .addGap(6, 6, 6))
+                            .addGroup(javax.swing.GroupLayout.Alignment.LEADING, layout.createSequentialGroup()
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addComponent(jLabel1)
+                                    .addComponent(studentName))
+                                .addGap(140, 140, 140)
+                                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addComponent(jLabel2)
+                                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE)
+                                        .addComponent(className))
+                                    .addGroup(layout.createSequentialGroup()
+                                        .addGap(20, 20, 20)
+                                        .addComponent(jLabel4)
+                                        .addGap(18, 18, 18)
+                                        .addComponent(studID)
+                                        .addGap(0, 0, Short.MAX_VALUE)))))
+                        .addGap(14, 14, 14))
+                    .addGroup(javax.swing.GroupLayout.Alignment.TRAILING, layout.createSequentialGroup()
+                        .addComponent(lastNamePass)
+                        .addGap(153, 153, 153)
+                        .addComponent(jButton1)
+                        .addContainerGap(javax.swing.GroupLayout.DEFAULT_SIZE, Short.MAX_VALUE))))
+        );
+        layout.setVerticalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(layout.createSequentialGroup()
+                        .addContainerGap()
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                            .addComponent(jLabel1)
+                            .addComponent(className)))
+                    .addGroup(layout.createSequentialGroup()
+                        .addComponent(jLabel2)
+                        .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                        .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                            .addComponent(jLabel4)
+                            .addComponent(studentName)
+                            .addComponent(studID))))
+                .addGap(9, 9, 9)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jLabel3)
+                    .addComponent(jLabel6)
+                    .addComponent(finalGrade))
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(parentEmail)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED)
+                .addComponent(jScrollPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 169, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addPreferredGap(javax.swing.LayoutStyle.ComponentPlacement.RELATED, 11, Short.MAX_VALUE)
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.BASELINE)
+                    .addComponent(jButton1)
+                    .addComponent(lastNamePass))
+                .addContainerGap())
+        );
+
+        pack();
+    }// </editor-fold>//GEN-END:initComponents
+
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+        // TODO add your handling code here:
+        dispose();
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+    /**
+     * @param args the command line arguments
+     */
+    public static void main(String args[]) {
+        /* Set the Nimbus look and feel */
+        //<editor-fold defaultstate="collapsed" desc=" Look and feel setting code (optional) ">
+        /* If Nimbus (introduced in Java SE 6) is not available, stay with the default look and feel.
+         * For details see http://download.oracle.com/javase/tutorial/uiswing/lookandfeel/plaf.html 
+         */
+        try {
+            for (javax.swing.UIManager.LookAndFeelInfo info : javax.swing.UIManager.getInstalledLookAndFeels()) {
+                if ("Nimbus".equals(info.getName())) {
+                    javax.swing.UIManager.setLookAndFeel(info.getClassName());
+                    break;
+                }
+            }
+        } catch (ClassNotFoundException ex) {
+            java.util.logging.Logger.getLogger(studentInfo.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+        } catch (InstantiationException ex) {
+            java.util.logging.Logger.getLogger(studentInfo.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+        } catch (IllegalAccessException ex) {
+            java.util.logging.Logger.getLogger(studentInfo.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+        } catch (javax.swing.UnsupportedLookAndFeelException ex) {
+            java.util.logging.Logger.getLogger(studentInfo.class.getName()).log(java.util.logging.Level.SEVERE, null, ex);
+        }
+        //</editor-fold>
+
+        /* Create and display the form */
+        java.awt.EventQueue.invokeLater(new Runnable() {
+            public void run() {
+                new studentInfo().setVisible(true);
+            }
+        });
+    }
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JLabel className;
+    private javax.swing.JLabel finalGrade;
+    private javax.swing.JList<String> grades;
+    private javax.swing.JButton jButton1;
+    private javax.swing.JLabel jLabel1;
+    private javax.swing.JLabel jLabel2;
+    private javax.swing.JLabel jLabel3;
+    private javax.swing.JLabel jLabel4;
+    private javax.swing.JLabel jLabel6;
+    private javax.swing.JScrollPane jScrollPane1;
+    private javax.swing.JLabel lastNamePass;
+    private javax.swing.JLabel parentEmail;
+    private javax.swing.JLabel studID;
+    private javax.swing.JLabel studentName;
+    // End of variables declaration//GEN-END:variables
+}

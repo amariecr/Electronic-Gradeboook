@@ -1,0 +1,49 @@
+package com.mycompany.mscarter;
+
+/**
+ * Session = simple global state for who is logged in.
+ *
+ * Teacher mode:
+ *   - isTeacher = true
+ *   - studentId = null
+ *
+ * Parent mode:
+ *   - isTeacher = false
+ *   - studentId = (the student linked to parent_email)
+ *   - parentEmail = parent login email
+ *
+ * Use:
+ *   Session.loginTeacher();
+ *   Session.loginParent(studentId, email);
+ */
+public class Session {
+
+    public static boolean isTeacher = false;
+
+    // For parent mode (restrict views to one student)
+    public static Integer studentId = null;
+
+    public static String parentEmail = null;
+
+    private Session() {
+        // prevent instantiation
+    }
+
+    public static void loginTeacher() {
+        isTeacher = true;
+        studentId = null;
+        parentEmail = null;
+    }
+
+    public static void loginParent(int sid, String email) {
+        isTeacher = false;
+        studentId = sid;
+        parentEmail = email;
+    }
+
+    public static void logout() {
+        isTeacher = false;
+        studentId = null;
+        parentEmail = null;
+    }
+}

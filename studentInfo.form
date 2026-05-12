@@ -1,0 +1,256 @@
+package com.mycompany.mscarter;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import javax.swing.DefaultListModel;
+import javax.swing.JList;
+import javax.swing.JOptionPane;
+
+public class MissingAssignments extends javax.swing.JFrame {
+
+    // If true, this window is in Parent Mode (student-only)
+    private boolean parentMode = false;
+
+    private boolean missingAs1 = false;
+    private boolean missingAs2 = false;
+    private boolean missingAs3 = false;
+    private boolean missingAs4 = false;
+    private boolean missingAs5 = false;
+
+    /**
+     * Parent Mode constructor: show only missing assignments for ONE student.
+     */
+    public MissingAssignments(int studentId) {
+        initComponents();
+        parentMode = true;
+
+        setTitle("Missing Assignments (Parent View)");
+
+        while (jTabbedPane1.getTabCount() > 1) {
+            jTabbedPane1.removeTabAt(1);
+        }
+        jTabbedPane1.setTitleAt(0, "Missing Assignments");
+
+        loadMissingForStudent(studentId);
+    }
+
+
+    /**
+     * Teacher Mode constructor: class tabs work normally.
+     */
+    public MissingAssignments() {
+        initComponents();
+        parentMode = false;
+
+        // Teacher mode keeps tabs visible
+        jTabbedPane1.setVisible(true);
+        setTitle("Missing Assignments (Teacher View)");
+    }
+
+    /**
+     * Parent view: missing assignments for a single student.
+     */
+    private void loadMissingForStudent(int studentId) {
+        DefaultListModel<String> model = new DefaultListModel<>();
+        model.clear();
+
+        String sql = """
+            SELECT a.assignment_name AS assignment_name
+            FROM submission sub
+            JOIN assignment a ON a.assignment_id = sub.assignment_id
+            WHERE sub.student_id = ?
+              AND sub.status = 'MISSING'
+            ORDER BY a.assignment_name
+        """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setInt(1, studentId);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    model.addElement(rs.getString("assignment_name"));
+                }
+            }
+
+            // Reuse Class 1 list to display parent results
+            jList1.setModel(model);
+
+            if (model.isEmpty()) {
+                model.addElement("No missing assignments 🎉");
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Could not load missing assignments.\n" + e.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    /**
+     * Teacher view helper: missing assignments for a class (shows student + assignment).
+     */
+    private void loadMissingForClass(int classId, JList<String> listToFill) {
+        DefaultListModel<String> model = new DefaultListModel<>();
+        model.clear();
+
+        String sql = """
+            SELECT s.first_name, s.last_name, a.assignment_name AS assignment_name
+            FROM students s
+            JOIN student_class sc ON sc.student_id = s.student_id
+            JOIN submission sub ON sub.student_id = s.student_id
+            JOIN assignment a ON a.assignment_id = sub.assignment_id
+            WHERE sc.class_id = ?
+              AND sub.status = 'MISSING'
+            ORDER BY s.last_name, s.first_name, a.assignment_name
+        """;
+
+        try (Connection con = DBConnection.getConnection();
+             PreparedStatement pst = con.prepareStatement(sql)) {
+
+            pst.setInt(1, classId);
+
+            try (ResultSet rs = pst.executeQuery()) {
+                while (rs.next()) {
+                    String line = rs.getString("first_name") + " " +
+                                  rs.getString("last_name") + "  -  " +
+                                  rs.getString("assignment_name");
+                    model.addElement(line);
+                }
+            }
+
+            if (model.isEmpty()) {
+                model.addElement("No missing assignments 🎉");
+            }
+
+            listToFill.setModel(model);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Could not load Class " + classId + " missing assignments.\n" + e.getMessage(),
+                    "Error",
+                    JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    // Teacher mode loaders (kept for your existing logic)
+    private void missing_1() { if (!missingAs1) { loadMissingForClass(1, jList1); missingAs1 = true; } }
+    private void missing_2() { if (!missingAs2) { loadMissingForClass(2, jList2); missingAs2 = true; } }
+    private void missing_3() { if (!missingAs3) { loadMissingForClass(3, jList3); missingAs3 = true; } }
+    private void missing_4() { if (!missingAs4) { loadMissingForClass(4, jList4); missingAs4 = true; } }
+    private void missing_5() { if (!missingAs5) { loadMissingForClass(5, jList5); missingAs5 = true; } }
+
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
+
+        jButton1 = new javax.swing.JButton();
+        jTabbedPane1 = new javax.swing.JTabbedPane();
+        jScrollPane2 = new javax.swing.JScrollPane();
+        jList1 = new javax.swing.JList<>();
+        jScrollPane3 = new javax.swing.JScrollPane();
+        jList2 = new javax.swing.JList<>();
+        jScrollPane4 = new javax.swing.JScrollPane();
+        jList3 = new javax.swing.JList<>();
+        jScrollPane5 = new javax.swing.JScrollPane();
+        jList4 = new javax.swing.JList<>();
+        jScrollPane6 = new javax.swing.JScrollPane();
+        jList5 = new javax.swing.JList<>();
+
+        setDefaultCloseOperation(javax.swing.WindowConstants.DISPOSE_ON_CLOSE);
+
+        jButton1.setText("Close");
+        jButton1.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent evt) {
+                jButton1ActionPerformed(evt);
+            }
+        });
+
+        jTabbedPane1.addChangeListener(new javax.swing.event.ChangeListener() {
+            public void stateChanged(javax.swing.event.ChangeEvent evt) {
+                jTabbedPane1StateChanged(evt);
+            }
+        });
+
+        jScrollPane2.setViewportView(jList1);
+        jTabbedPane1.addTab("Class 1", jScrollPane2);
+
+        jScrollPane3.setViewportView(jList2);
+        jTabbedPane1.addTab("Class 2", jScrollPane3);
+
+        jScrollPane4.setViewportView(jList3);
+        jTabbedPane1.addTab("Class 3", jScrollPane4);
+
+        jScrollPane5.setViewportView(jList4);
+        jTabbedPane1.addTab("Class 4", jScrollPane5);
+
+        jScrollPane6.setViewportView(jList5);
+        jTabbedPane1.addTab("Class 5", jScrollPane6);
+
+        javax.swing.GroupLayout layout = new javax.swing.GroupLayout(getContentPane());
+        getContentPane().setLayout(layout);
+        layout.setHorizontalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addGroup(layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+                    .addGroup(layout.createSequentialGroup()
+                        .addGap(157, 157, 157)
+                        .addComponent(jButton1))
+                    .addGroup(layout.createSequentialGroup()
+                        .addGap(22, 22, 22)
+                        .addComponent(jTabbedPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 356, javax.swing.GroupLayout.PREFERRED_SIZE)))
+                .addContainerGap(22, Short.MAX_VALUE))
+        );
+        layout.setVerticalGroup(
+            layout.createParallelGroup(javax.swing.GroupLayout.Alignment.LEADING)
+            .addGroup(layout.createSequentialGroup()
+                .addGap(36, 36, 36)
+                .addComponent(jTabbedPane1, javax.swing.GroupLayout.PREFERRED_SIZE, 185, javax.swing.GroupLayout.PREFERRED_SIZE)
+                .addGap(26, 26, 26)
+                .addComponent(jButton1)
+                .addContainerGap(30, Short.MAX_VALUE))
+        );
+
+        pack();
+    }// </editor-fold>//GEN-END:initComponents
+
+    private void jButton1ActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_jButton1ActionPerformed
+        dispose();
+    }//GEN-LAST:event_jButton1ActionPerformed
+
+    private void jTabbedPane1StateChanged(javax.swing.event.ChangeEvent evt) {//GEN-FIRST:event_jTabbedPane1StateChanged
+        // Parent mode should NOT run class tab logic
+        if (parentMode) return;
+
+        int idx = jTabbedPane1.getSelectedIndex();
+        if (idx == 0) missing_1();
+        else if (idx == 1) missing_2();
+        else if (idx == 2) missing_3();
+        else if (idx == 3) missing_4();
+        else if (idx == 4) missing_5();
+    }//GEN-LAST:event_jTabbedPane1StateChanged
+
+    public static void main(String args[]) {
+        java.awt.EventQueue.invokeLater(() -> new MissingAssignments().setVisible(true));
+    }
+
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JButton jButton1;
+    private javax.swing.JList<String> jList1;
+    private javax.swing.JList<String> jList2;
+    private javax.swing.JList<String> jList3;
+    private javax.swing.JList<String> jList4;
+    private javax.swing.JList<String> jList5;
+    private javax.swing.JScrollPane jScrollPane2;
+    private javax.swing.JScrollPane jScrollPane3;
+    private javax.swing.JScrollPane jScrollPane4;
+    private javax.swing.JScrollPane jScrollPane5;
+    private javax.swing.JScrollPane jScrollPane6;
+    private javax.swing.JTabbedPane jTabbedPane1;
+    // End of variables declaration//GEN-END:variables
+}

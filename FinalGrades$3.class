@@ -1,0 +1,166 @@
+package com.mycompany.mscarter;
+
+import javax.swing.*;
+import java.awt.*;
+
+/**
+ * Parent dashboard: same options as Ms. Carter, but restricted to the
+ * student linked to the logged-in parent (Session.studentId).
+ *
+ * Buttons:
+ * - Progress Report  -> studentInfo(Session.studentId)
+ * - Missing Assignments -> MissingAssignments(Session.studentId)
+ * - Final Grade -> ParentFinalGrade(Session.studentId)   (you’ll create next)
+ * - Logout/Close
+ */
+public class ParentMainFrame extends JFrame {
+
+    private JButton progressReportBtn;
+    private JButton missingAssignmentsBtn;
+    private JButton finalGradeBtn;
+    private JButton logoutBtn;
+
+    private JLabel headingLabel;
+    private JLabel studentLabel;
+
+    public ParentMainFrame() {
+        setTitle("Parent Dashboard");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setSize(420, 260);
+        setLocationRelativeTo(null);
+        setResizable(false);
+
+        initUI();
+        refreshStudentLabel();
+    }
+
+    private void initUI() {
+        JPanel root = new JPanel(new BorderLayout(10, 10));
+        root.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        headingLabel = new JLabel("Parent Dashboard");
+        headingLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        headingLabel.setFont(new Font("Arial", Font.BOLD, 18));
+
+        studentLabel = new JLabel("Student: (not loaded)");
+        studentLabel.setHorizontalAlignment(SwingConstants.CENTER);
+
+        JPanel top = new JPanel(new GridLayout(2, 1, 6, 6));
+        top.add(headingLabel);
+        top.add(studentLabel);
+
+        progressReportBtn = new JButton("Progress Report");
+        missingAssignmentsBtn = new JButton("Missing Assignments");
+        finalGradeBtn = new JButton("Final Grade");
+        logoutBtn = new JButton("Logout");
+
+        JPanel center = new JPanel(new GridLayout(3, 1, 10, 10));
+        center.add(progressReportBtn);
+        center.add(missingAssignmentsBtn);
+        center.add(finalGradeBtn);
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER));
+        bottom.add(logoutBtn);
+
+        root.add(top, BorderLayout.NORTH);
+        root.add(center, BorderLayout.CENTER);
+        root.add(bottom, BorderLayout.SOUTH);
+
+        setContentPane(root);
+
+        // Actions
+        progressReportBtn.addActionListener(e -> openProgressReport());
+        missingAssignmentsBtn.addActionListener(e -> openMissingAssignments());
+        finalGradeBtn.addActionListener(e -> openFinalGrade());
+        logoutBtn.addActionListener(e -> logout());
+    }
+
+    private void refreshStudentLabel() {
+        if (Session.studentId == null) {
+            studentLabel.setText("Student: (no student selected)");
+            progressReportBtn.setEnabled(false);
+            missingAssignmentsBtn.setEnabled(false);
+            finalGradeBtn.setEnabled(false);
+            return;
+        }
+
+        progressReportBtn.setEnabled(true);
+        missingAssignmentsBtn.setEnabled(true);
+        finalGradeBtn.setEnabled(true);
+
+        // If you want, you can fetch the student name from DB here.
+        // For now we show student ID (works even without extra queries).
+        studentLabel.setText("Student ID: " + Session.studentId);
+    }
+
+    private void openProgressReport() {
+        if (Session.studentId == null) return;
+
+        // You will add/need a constructor: studentInfo(int studentId)
+        try {
+            studentInfo info = new studentInfo(Session.studentId);
+            info.setVisible(true);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Progress Report screen is not ready yet.\n" +
+                            "Make sure studentInfo(int studentId) exists.",
+                    "Not Ready",
+                    JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void openMissingAssignments() {
+        if (Session.studentId == null) return;
+
+        // You will add/need a constructor: MissingAssignments(int studentId)
+        try {
+            MissingAssignments miss = new MissingAssignments(Session.studentId);
+            miss.setVisible(true);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Missing Assignments screen is not ready yet.\n" +
+                            "Make sure MissingAssignments(int studentId) exists.",
+                    "Not Ready",
+                    JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void openFinalGrade() {
+        if (Session.studentId == null) return;
+
+        // You'll create this next: ParentFinalGrade(int studentId)
+        try {
+            ParentFinalGrade fg = new ParentFinalGrade(Session.studentId);
+            fg.setVisible(true);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                    "Final Grade screen is not ready yet.\n" +
+                            "Next step: create ParentFinalGrade(int studentId).",
+                    "Not Ready",
+                    JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void logout() {
+        // Clear session and return to ParentLogin
+        Session.studentId = null;
+        Session.parentEmail = null;
+        Session.isTeacher = false;
+
+        ParentLogin login = new ParentLogin();
+        login.setVisible(true);
+        dispose();
+    }
+
+    // Optional: run by itself for testing
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            // for testing without login:
+            Session.loginParent(1, "parent@example.com");
+            new ParentMainFrame().setVisible(true);
+        });
+    }
+}
